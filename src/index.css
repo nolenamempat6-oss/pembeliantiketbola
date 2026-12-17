@@ -1,0 +1,176 @@
+@import "tailwindcss";
+
+@theme {
+  --color-stadium-dark: #083A23;
+  --color-stadium-field: #1E824C;
+  --color-tribun-utara: #3B6CB7;
+  --color-tribun-selatan: #8A5BA1;
+
+  --color-status-lunas-bg: #E6F4EC;
+  --color-status-lunas-text: #00512F;
+  --color-status-menunggu-bg: #FEF3C7;
+  --color-status-menunggu-text: #785900;
+  --color-status-habis-bg: #FFDAD6;
+  --color-status-habis-text: #93000A;
+
+  --color-light-primary: #00512F;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #0A6B41;
+  --color-light-on-primary-container: #FFFFFF;
+  --color-light-secondary: #785900;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #FCC019;
+  --color-light-on-secondary-container: #251A00;
+  --color-light-tertiary: #772C32;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #F4F6F5;
+  --color-light-on-background: #191C1C;
+  --color-light-surface: #F8FAF9;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F2F4F3;
+  --color-light-surface-container: #ECEEED;
+  --color-light-surface-container-high: #E6E9E8;
+  --color-light-surface-container-highest: #E1E3E2;
+  --color-light-on-surface: #191C1C;
+  --color-light-surface-variant: #DAE5DB;
+  --color-light-on-surface-variant: #3F4941;
+  --color-light-outline: #6F7A71;
+  --color-light-outline-variant: #BEC9BF;
+  --color-light-inverse-surface: #2E3131;
+  --color-light-inverse-on-surface: #EFF1F0;
+  --color-light-inverse-primary: #84D8A4;
+
+  --font-display: "Red Hat Text", system-ui, sans-serif;
+  --font-headline: "Red Hat Text", system-ui, sans-serif;
+  --font-title: "Instrument Sans", system-ui, sans-serif;
+  --font-body: "Instrument Sans", system-ui, sans-serif;
+  --font-label: "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "Spline Sans Mono", ui-monospace, monospace;
+
+  --radius-sm: 6px;
+  --radius-DEFAULT: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 24px;
+  --spacing-page-margin: 20px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    background-color: var(--color-light-background);
+    color: var(--color-light-on-background);
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+.text-display-lg {
+  font-size: 36px;
+  line-height: 44px;
+  letter-spacing: -0.5px;
+  font-weight: 700;
+}
+
+.text-display-lg-mobile {
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.25px;
+  font-weight: 700;
+}
+
+.text-headline-lg {
+  font-size: 24px;
+  line-height: 32px;
+  letter-spacing: -0.25px;
+  font-weight: 700;
+}
+
+.text-headline-md {
+  font-size: 20px;
+  line-height: 28px;
+  letter-spacing: 0px;
+  font-weight: 700;
+}
+
+.text-title-lg {
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: 0px;
+  font-weight: 600;
+}
+
+.text-title-md {
+  font-size: 16px;
+  line-height: 22px;
+  letter-spacing: 0px;
+  font-weight: 600;
+}
+
+.text-body-lg {
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+
+.text-body-md {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0px;
+  font-weight: 400;
+}
+
+.text-body-sm {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+  font-weight: 400;
+}
+
+.text-label-lg {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.1px;
+  font-weight: 600;
+}
+
+.text-label-md {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.2px;
+  font-weight: 600;
+}
+
+.text-label-sm {
+  font-size: 12px;
+  line-height: 14px;
+  letter-spacing: 0.3px;
+  font-weight: 600;
+}
+
+.text-mono-md {
+  font-size: 13px;
+  line-height: 18px;
+  letter-spacing: 0px;
+  font-weight: 500;
+}

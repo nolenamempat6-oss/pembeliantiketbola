@@ -1,0 +1,6 @@
+{
+  "name": "TiketBola",
+  "description": "Sistem Informasi Pemesanan Tiket Stadion dan Dashboard Admin Pengelola TiketBola",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
