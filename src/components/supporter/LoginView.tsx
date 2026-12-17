@@ -213,17 +213,7 @@ export function LoginView({ defaultUser, onLoginSuccess }: LoginViewProps) {
 
                   <button
                     type="button"
-                    onClick={() =>
-                      onLoginSuccess(
-                        {
-                          name: 'Admin Pengelola',
-                          email: 'admin@tiketbola.id',
-                          nik: '0000000000000001',
-                          role: 'admin',
-                        },
-                        true
-                      )
-                    }
+                    onClick={() => onLoginSuccess(defaultUser, true)}
                     className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded border border-light-outline-variant bg-light-surface-container-low text-light-on-surface font-label text-label-md hover:bg-light-surface-container-high transition-colors duration-150"
                   >
                     <ShieldCheck className="w-4 h-4 text-light-primary" />

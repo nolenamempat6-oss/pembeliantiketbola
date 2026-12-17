@@ -24,12 +24,12 @@ import { MyTicketsView } from './components/supporter/MyTicketsView';
 import { ETicketView } from './components/supporter/ETicketView';
 import { AccountView } from './components/supporter/AccountView';
 import { AdminDashboard } from './components/admin/AdminDashboard';
+import { AdminAuthModal } from './components/admin/AdminAuthModal';
 
 const STORAGE_KEY = 'tiketbola_app_state_v1';
 
 interface PersistedState {
   user: UserProfile;
-  appMode: 'supporter' | 'admin';
   screen: SupporterScreen;
   matches: MatchItem[];
   orders: OrderItem[];
@@ -45,8 +45,7 @@ function loadInitialState(): PersistedState {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
       if (parsed.matches && parsed.orders && parsed.user) {
         return {
-          user: parsed.user,
-          appMode: parsed.appMode ?? 'supporter',
+          user: { ...parsed.user, role: 'supporter' },
           screen: parsed.screen ?? 'beranda',
           matches: parsed.matches,
           orders: parsed.orders,
@@ -61,7 +60,6 @@ function loadInitialState(): PersistedState {
   }
   return {
     user: DEFAULT_USER,
-    appMode: 'supporter',
     screen: 'beranda',
     matches: INITIAL_MATCHES,
     orders: INITIAL_ORDERS,
@@ -75,7 +73,11 @@ export default function App() {
   const initial = useMemo(() => loadInitialState(), []);
 
   const [user, setUser] = useState<UserProfile>(initial.user);
-  const [appMode, setAppMode] = useState<'supporter' | 'admin'>(initial.appMode);
+  // Admin session token is stored strictly in React memory (never localStorage/sessionStorage)
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [appMode, setAppMode] = useState<'supporter' | 'admin'>('supporter');
+  const [showAdminAuth, setShowAdminAuth] = useState(false);
+
   const [screen, setScreen] = useState<SupporterScreen>(initial.screen);
   const [matches, setMatches] = useState<MatchItem[]>(initial.matches);
   const [orders, setOrders] = useState<OrderItem[]>(initial.orders);
@@ -96,8 +98,7 @@ export default function App() {
   useEffect(() => {
     try {
       const payload: PersistedState = {
-        user,
-        appMode,
+        user: { ...user, role: 'supporter' },
         screen,
         matches,
         orders,
@@ -111,7 +112,6 @@ export default function App() {
     }
   }, [
     user,
-    appMode,
     screen,
     matches,
     orders,
@@ -129,6 +129,67 @@ export default function App() {
     () => orders.find((o) => o.id === activeOrderId) ?? orders[0],
     [orders, activeOrderId]
   );
+
+  const requestAdminAccess = async () => {
+    if (adminToken) {
+      try {
+        const res = await fetch('/api/admin/verify-session', {
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        if (res.ok) {
+          setAppMode('admin');
+          return;
+        }
+      } catch {
+        // Fall through to prompt login
+      }
+      setAdminToken(null);
+    }
+    setShowAdminAuth(true);
+  };
+
+  const authorizeAdminMutation = async (type: string): Promise<boolean> => {
+    if (!adminToken) {
+      setAppMode('supporter');
+      setShowAdminAuth(true);
+      return false;
+    }
+    try {
+      const res = await fetch('/api/admin/action', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ type }),
+      });
+      if (!res.ok) {
+        setAdminToken(null);
+        setAppMode('supporter');
+        setShowAdminAuth(true);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleAdminLogout = async () => {
+    if (adminToken) {
+      try {
+        await fetch('/api/admin/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+      } catch {
+        // Ignore network errors on logout
+      }
+    }
+    setAdminToken(null);
+    setAppMode('supporter');
+    setScreen('login');
+  };
 
   const handleSelectMatch = (matchId: string) => {
     const match = matches.find((m) => m.id === matchId);
@@ -233,7 +294,8 @@ export default function App() {
     setScreen('e-ticket');
   };
 
-  const handleVerifyOrder = (orderId: string, approve: boolean) => {
+  const handleVerifyOrder = async (orderId: string, approve: boolean) => {
+    if (!(await authorizeAdminMutation('verify_order'))) return;
     const target = orders.find((o) => o.id === orderId);
     if (!target) return;
 
@@ -267,11 +329,12 @@ export default function App() {
     }
   };
 
-  const handleUpdateTribun = (
+  const handleUpdateTribun = async (
     matchId: string,
     tribunKey: TribunKey,
     updates: { price: number; remaining: number; quota: number }
   ) => {
+    if (!(await authorizeAdminMutation('update_tribun'))) return;
     setMatches((prev) =>
       prev.map((m) =>
         m.id === matchId
@@ -290,151 +353,175 @@ export default function App() {
     );
   };
 
-  if (appMode === 'admin') {
-    return (
-      <AdminDashboard
-        matches={matches}
-        orders={orders}
-        weeklySales={weeklySales}
-        todayTicketsBase={todayTicketsBase}
-        todayRevenueBase={todayRevenueBase}
-        onAddMatch={(m) => setMatches((prev) => [...prev, m])}
-        onDeleteMatch={(id) => setMatches((prev) => prev.filter((m) => m.id !== id))}
-        onUpdateTribun={handleUpdateTribun}
-        onVerifyOrder={handleVerifyOrder}
-        onSwitchToSupporter={() => {
-          setAppMode('supporter');
-          setScreen('beranda');
-        }}
-        onLogout={() => {
-          setAppMode('supporter');
-          setScreen('login');
-        }}
-      />
-    );
-  }
+  const handleAddMatch = async (m: MatchItem) => {
+    if (!(await authorizeAdminMutation('add_match'))) return;
+    setMatches((prev) => [...prev, m]);
+  };
 
-  if (screen === 'login') {
-    return (
-      <LoginView
-        defaultUser={DEFAULT_USER}
-        onLoginSuccess={(loggedInUser, goToAdmin) => {
-          setUser(loggedInUser);
-          if (goToAdmin) {
-            setAppMode('admin');
-          } else {
-            setAppMode('supporter');
-            setScreen('beranda');
-          }
-        }}
-      />
-    );
-  }
+  const handleDeleteMatch = async (id: string) => {
+    if (!(await authorizeAdminMutation('delete_match'))) return;
+    setMatches((prev) => prev.filter((m) => m.id !== id));
+  };
 
-  if (screen === 'pilih-tribun' && activeMatch) {
-    return (
-      <SelectTribunView
-        match={activeMatch}
-        selectedTribun={selectedTribun}
-        onSelectTribun={setSelectedTribun}
-        onBack={() => setScreen('beranda')}
-        onContinue={() => setScreen('pemesanan')}
-      />
-    );
-  }
-
-  if (screen === 'pemesanan' && activeMatch) {
-    return (
-      <BookingView
-        match={activeMatch}
-        tribunKey={selectedTribun}
-        quantity={quantity}
-        user={user}
-        onChangeQuantity={setQuantity}
-        onBack={() => setScreen('pilih-tribun')}
-        onSubmitOrder={handleCreatePendingOrder}
-      />
-    );
-  }
-
-  if (screen === 'pembayaran' && activeOrder) {
-    return (
-      <PaymentView
-        order={activeOrder}
-        onSelectMethod={handleSelectPaymentMethod}
-        onBack={() => setScreen('tiket-saya')}
-        onConfirmPayment={handleConfirmPayment}
-      />
-    );
-  }
-
-  if (screen === 'e-ticket' && activeOrder) {
-    return (
-      <ETicketView
-        order={activeOrder}
-        onBack={() => setScreen('tiket-saya')}
-      />
-    );
-  }
-
-  const activeTab: 'beranda' | 'jadwal' | 'tiket-saya' | 'akun' =
-    screen === 'jadwal'
-      ? 'jadwal'
-      : screen === 'tiket-saya'
-      ? 'tiket-saya'
-      : screen === 'akun'
-      ? 'akun'
-      : 'beranda';
-
-  const userTicketsCount = orders.filter(
-    (o) =>
-      o.buyerEmail.toLowerCase() === user.email.toLowerCase() ||
-      o.buyerName.toLowerCase() === user.name.toLowerCase()
-  ).length;
-
-  return (
-    <SupporterShell
-      activeTab={activeTab}
-      onNavigate={(next) => setScreen(next)}
-      onOpenAdmin={() => setAppMode('admin')}
-    >
-      {(activeTab === 'beranda' || activeTab === 'jadwal') && (
-        <HomeView
-          mode={activeTab}
-          user={user}
+  const renderContent = () => {
+    if (appMode === 'admin' && adminToken) {
+      return (
+        <AdminDashboard
           matches={matches}
           orders={orders}
-          onSelectMatch={handleSelectMatch}
-          onGoToTickets={() => setScreen('tiket-saya')}
-        />
-      )}
-
-      {activeTab === 'tiket-saya' && (
-        <MyTicketsView
-          user={user}
-          orders={orders}
-          onViewETicket={(orderId) => {
-            setActiveOrderId(orderId);
-            setScreen('e-ticket');
+          weeklySales={weeklySales}
+          todayTicketsBase={todayTicketsBase}
+          todayRevenueBase={todayRevenueBase}
+          onAddMatch={handleAddMatch}
+          onDeleteMatch={handleDeleteMatch}
+          onUpdateTribun={handleUpdateTribun}
+          onVerifyOrder={handleVerifyOrder}
+          onSwitchToSupporter={() => {
+            setAppMode('supporter');
+            setScreen('beranda');
           }}
-          onPayOrder={(orderId) => {
-            setActiveOrderId(orderId);
-            setScreen('pembayaran');
-          }}
-          onBrowseMatches={() => setScreen('beranda')}
+          onLogout={handleAdminLogout}
         />
-      )}
+      );
+    }
 
-      {activeTab === 'akun' && (
-        <AccountView
-          user={user}
-          totalTickets={userTicketsCount}
-          onUpdateProfile={setUser}
-          onOpenAdmin={() => setAppMode('admin')}
-          onGoToTickets={() => setScreen('tiket-saya')}
-          onLogout={() => setScreen('login')}
+    if (screen === 'login') {
+      return (
+        <LoginView
+          defaultUser={DEFAULT_USER}
+          onLoginSuccess={(loggedInUser, goToAdmin) => {
+            if (goToAdmin) {
+              void requestAdminAccess();
+            } else {
+              setUser(loggedInUser);
+              setAppMode('supporter');
+              setScreen('beranda');
+            }
+          }}
         />
-      )}
-    </SupporterShell>
+      );
+    }
+
+    if (screen === 'pilih-tribun' && activeMatch) {
+      return (
+        <SelectTribunView
+          match={activeMatch}
+          selectedTribun={selectedTribun}
+          onSelectTribun={setSelectedTribun}
+          onBack={() => setScreen('beranda')}
+          onContinue={() => setScreen('pemesanan')}
+        />
+      );
+    }
+
+    if (screen === 'pemesanan' && activeMatch) {
+      return (
+        <BookingView
+          match={activeMatch}
+          tribunKey={selectedTribun}
+          quantity={quantity}
+          user={user}
+          onChangeQuantity={setQuantity}
+          onBack={() => setScreen('pilih-tribun')}
+          onSubmitOrder={handleCreatePendingOrder}
+        />
+      );
+    }
+
+    if (screen === 'pembayaran' && activeOrder) {
+      return (
+        <PaymentView
+          order={activeOrder}
+          onSelectMethod={handleSelectPaymentMethod}
+          onBack={() => setScreen('tiket-saya')}
+          onConfirmPayment={handleConfirmPayment}
+        />
+      );
+    }
+
+    if (screen === 'e-ticket' && activeOrder) {
+      return (
+        <ETicketView
+          order={activeOrder}
+          onBack={() => setScreen('tiket-saya')}
+        />
+      );
+    }
+
+    const activeTab: 'beranda' | 'jadwal' | 'tiket-saya' | 'akun' =
+      screen === 'jadwal'
+        ? 'jadwal'
+        : screen === 'tiket-saya'
+        ? 'tiket-saya'
+        : screen === 'akun'
+        ? 'akun'
+        : 'beranda';
+
+    const userTicketsCount = orders.filter(
+      (o) =>
+        o.buyerEmail.toLowerCase() === user.email.toLowerCase() ||
+        o.buyerName.toLowerCase() === user.name.toLowerCase()
+    ).length;
+
+    return (
+      <SupporterShell
+        activeTab={activeTab}
+        onNavigate={(next) => setScreen(next)}
+        onOpenAdmin={() => void requestAdminAccess()}
+      >
+        {(activeTab === 'beranda' || activeTab === 'jadwal') && (
+          <HomeView
+            mode={activeTab}
+            user={user}
+            matches={matches}
+            orders={orders}
+            onSelectMatch={handleSelectMatch}
+            onGoToTickets={() => setScreen('tiket-saya')}
+          />
+        )}
+
+        {activeTab === 'tiket-saya' && (
+          <MyTicketsView
+            user={user}
+            orders={orders}
+            onViewETicket={(orderId) => {
+              setActiveOrderId(orderId);
+              setScreen('e-ticket');
+            }}
+            onPayOrder={(orderId) => {
+              setActiveOrderId(orderId);
+              setScreen('pembayaran');
+            }}
+            onBrowseMatches={() => setScreen('beranda')}
+          />
+        )}
+
+        {activeTab === 'akun' && (
+          <AccountView
+            user={user}
+            totalTickets={userTicketsCount}
+            onUpdateProfile={setUser}
+            onOpenAdmin={() => void requestAdminAccess()}
+            onGoToTickets={() => setScreen('tiket-saya')}
+            onLogout={() => setScreen('login')}
+          />
+        )}
+      </SupporterShell>
+    );
+  };
+
+  return (
+    <>
+      {renderContent()}
+      <AdminAuthModal
+        isOpen={showAdminAuth}
+        onClose={() => setShowAdminAuth(false)}
+        onAuthenticated={(token) => {
+          setAdminToken(token);
+          setShowAdminAuth(false);
+          setAppMode('admin');
+        }}
+      />
+    </>
   );
 }
